@@ -1,225 +1,277 @@
 ## Phase 0 — Setup
 
-* installer Laravel
-* installer React
-* config DB (MySQL)
-* installer Sanctum (auth API)
-* installer Axios + Tailwind
+### Backend Laravel
+
+```bash
+composer create-project laravel/laravel todolist-back
+cd todolist-back
+
+cp .env.example .env
+php artisan key:generate
+
+# config DB f .env
+
+php artisan migrate
+
+# Sanctum
+composer require laravel/sanctum
+php artisan vendor:publish --provider="Laravel\Sanctum\SanctumServiceProvider"
+php artisan migrate
+```
 
 ---
 
-## Phase 1 — Auth (Base obligatoire)
+### Frontend React
 
-Backend:
+```bash
+npm create vite@latest todolist-front
+cd todolist-front
+npm install
 
-* migration users
-* API:
+npm install axios
+npm install -D tailwindcss postcss autoprefixer
+npx tailwindcss init -p
+```
 
-  * register
-  * login
-  * logout
-* hash password
-* token auth (Sanctum)
+---
+
+## Phase 1 — Auth
+
+```bash
+php artisan make:controller AuthController
+```
+
+routes `api.php`
+
+```php
+Route::post('/register', [AuthController::class, 'register']);
+Route::post('/login', [AuthController::class, 'login']);
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+```
 
 Frontend:
 
-* pages:
-
-  * login
-  * register
-* stockage token (localStorage)
-* axios interceptor
+```bash
+mkdir src/pages
+touch src/pages/Login.jsx
+touch src/pages/Register.jsx
+```
 
 ---
 
 ## Phase 2 — Profile
 
-Backend:
+```bash
+php artisan make:controller ProfileController
+```
 
-* route GET `/profile`
-* route PUT `/profile`
-
-Frontend:
-
-* page profile
-* update:
-
-  * nom
-  * prenom
-  * email
-  * tel
+```php
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'show']);
+    Route::put('/profile', [ProfileController::class, 'update']);
+});
+```
 
 ---
 
-## Phase 3 — Todo (core)
+## Phase 3 — Todos
 
-Backend:
+```bash
+php artisan make:model Todo -m
+```
 
-* migration todos (user_id obligatoire)
-* CRUD كامل
+migration:
+
+```bash
+php artisan migrate
+```
+
+```bash
+php artisan make:controller TodoController
+```
+
+```php
+Route::middleware('auth:sanctum')->group(function () {
+    Route::apiResource('todos', TodoController::class);
+});
+```
 
 Frontend:
 
-* Home page:
-
-  * afficher todos
-  * add / edit / delete
-  * toggle active
+```bash
+touch src/pages/Home.jsx
+```
 
 ---
 
-## Phase 4 — GroupToDo
+## Phase 4 — Groups
 
-Backend:
+```bash
+php artisan make:model GroupTodo -m
+php artisan make:migration create_group_user_table
+```
 
-* migration group_todos
-* pivot group_user
-* API:
+```bash
+php artisan migrate
+```
 
-  * create group
-  * join group (share_code)
-  * list user groups
+```bash
+php artisan make:controller GroupController
+```
 
-Frontend:
-
-* créer group
-* input join code
-* afficher groups
+```php
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/groups', [GroupController::class, 'create']);
+    Route::post('/groups/join', [GroupController::class, 'joinByCode']);
+    Route::get('/groups', [GroupController::class, 'myGroups']);
+});
+```
 
 ---
 
 ## Phase 5 — Group Todos
 
-Backend:
+```bash
+php artisan make:migration create_group_todo_items_table
+php artisan migrate
+```
 
-* pivot group_todo_items
-* ajouter todo → group
-* récupérer todos d’un group
+```bash
+php artisan make:controller GroupTodoController
+```
+
+```php
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/groups/{id}/todos', [GroupTodoController::class, 'addTodoToGroup']);
+    Route::get('/groups/{id}/todos', [GroupTodoController::class, 'getGroupTodos']);
+});
+```
 
 Frontend:
 
-* page group:
-
-  * afficher todos
-  * ajouter todo partagé
+```bash
+touch src/pages/GroupPage.jsx
+```
 
 ---
 
 ## Phase 6 — Community
 
-Backend:
+```bash
+php artisan make:model Post -m
+php artisan make:model Comment -m
+php artisan migrate
+```
 
-* migration posts
-* migration comments
-* logique:
+```bash
+php artisan make:controller PostController
+php artisan make:controller CommentController
+```
 
-  * 1 post / 24h
+```php
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/posts', [PostController::class, 'index']);
+    Route::post('/posts', [PostController::class, 'store']);
 
-API:
-
-* create post
-* list posts
-* add comment
+    Route::post('/posts/{id}/comments', [CommentController::class, 'store']);
+});
+```
 
 Frontend:
 
-* page community:
-
-  * feed posts
-  * create post
-  * commentaires
+```bash
+touch src/pages/Community.jsx
+```
 
 ---
 
 ## Phase 7 — Notifications
 
-Backend:
+```bash
+php artisan make:model Notification -m
+php artisan migrate
+```
 
-* migration notifications
-* events:
+```bash
+php artisan make:controller NotificationController
+```
 
-  * join group
-  * comment
-  * view profile
+```php
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::post('/notifications/read', [NotificationController::class, 'markAsRead']);
+});
+```
+
+---
+
+## Phase 8 — Search
+
+```php
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/groups/search/{code}', [GroupController::class, 'search']);
+});
+```
 
 Frontend:
 
-* icône notification
-* dropdown list
+* input search f Home.jsx
 
 ---
 
-## Phase 8 — Search & Share
+## Phase 9 — Admin
 
-Backend:
+```bash
+php artisan make:middleware RoleMiddleware
+```
 
-* search group by share_code
+register f Kernel
+
+```bash
+php artisan make:controller AdminController
+```
+
+routes:
+
+```php
+Route::middleware(['auth:sanctum','role:admin'])->group(function () {
+    Route::get('/admin/users', [AdminController::class, 'users']);
+});
+```
 
 Frontend:
 
-* input search home
-* join direct
+```bash
+touch src/pages/AdminDashboard.jsx
+```
 
 ---
 
-## Phase 9 — Admin Panel
+## Phase 10 — Final
 
-Backend:
-
-* middleware role=admin
-* CRUD:
-
-  * users
-  * todos
-  * groups
-  * posts
-
-Frontend:
-
-* dashboard admin
+```bash
+php artisan make:request StoreTodoRequest
+php artisan make:request UpdateProfileRequest
+```
 
 ---
 
-## Phase 10 — Sécurité + Finalisation
+## Commands résumé
 
-* validation (FormRequest)
-* protection routes
-* CORS
-* rate limit
-* clean code
-
----
-
-## Ordre strict d’exécution
-
-1. Auth
-2. Profile
-3. Todos
-4. Groups
-5. Group Todos
-6. Community
-7. Notifications
-8. Admin
+* create project → `composer create-project` / `npm create vite`
+* create model → `php artisan make:model -m`
+* create controller → `php artisan make:controller`
+* create migration → `php artisan make:migration`
+* run migration → `php artisan migrate`
+* install package → `composer require` / `npm install`
 
 ---
 
-## Structure finale
+كل feature:
 
-Backend (Laravel):
-
-* Controllers
-* Models
-* Policies
-* Middleware
-
-Frontend (React):
-
-* pages
-* components
-* services (axios)
-* context (auth)
-
----
-
-Flux logique complet:
-User → Auth → Todos → Groups → Community → Notifications → Admin
+1. migration
+2. model
+3. controller
+4. route
+5. test (Postman)
+6. frontend axios call
