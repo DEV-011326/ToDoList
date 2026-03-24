@@ -270,3 +270,8 @@ Frontend:
 ---
 
 Architecture stable, extensible, normalisée.
+
+
+
+npm run dev -- --host 0.0.0.0
+php artisan serve --host=0.0.0.0 --port=8000
